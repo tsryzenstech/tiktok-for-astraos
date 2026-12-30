@@ -1,6 +1,16 @@
-// What this app shows, and what is said about it.
+// The official site in a window of its own: for the account, For You, messages, LIVE and everything that TikTok gives to
+// no other program. It runs in Firefox, which astraOS brings along (bin/web starts it, bin/dress.cfg dresses it).
 let SITE = "https://www.tiktok.com/"
-let COMPANY = "TikTok"
-let FACTS = [["All of TikTok", "The official site: For You, Following, LIVE, messages and your profile."], ["As on the rest of the system", "What you press and open moves with springs, and the keys for play and pause work everywhere."], ["Only yours", "Sign-in and history are kept in this app, apart from your browser."]]
-let ABOUT = [["Not affiliated", "This is not an official app. {} neither made, approves nor supports it."], ["Made with", "Firefox by Mozilla (Mozilla Public License 2.0), which astraOS brings along, shows the official site. The app adds no blocker and changes nothing that the site says."], ["This edition", "Window and Bubble Motion by ryzen's tech! for astraOS, under the GNU GPL 3. Source code and faults on GitHub."]]
-let LINKS = [["github.com/tsryzenstech/tiktok-for-astraos", "https://github.com/tsryzenstech/tiktok-for-astraos"], ["mozilla.org/firefox", "https://www.mozilla.org/firefox/"], ["www.tiktok.com", "https://www.tiktok.com/"]]
+let TRY = app.env("DRESS_TRY") ?? ""       // (another address, for tests)
+var web = none
+var begun = 0
+state opening = false
+
+func site(u = SITE) {
+    if web != none { app.open(u); return }
+    opening = true; begun = now(); for f in ["dress.cfg", "policies.json", "window.css", "page.css", "DressChild.sys.mjs", "info.html", "info.js", "icon.png"] { try app.program(f) }
+    let p = try app.program("web"); if p == none { opening = false; hint_("This app does not run on this kind of computer", "warning.fill", true); return }
+    let to = TRY != "" ? TRY : u; hint_("Opening TikTok…", "arrow-square-out")
+    try { web = process.start([p, files.path("app:x").folder, app.id, app.name, app.lang, to], onEnd: { c in web = none; opening = false; app.stay(false); if c != 0 and now() - begun < 20 { hint_(c == 40 ? "Firefox, which this app needs, is not on this computer" : "The window could not be opened", "warning.fill", true) } }) { l in none }; app.stay(true) } catch e { hint_(str(e), "warning.fill", true) }
+    spawn { sleep(6); opening = false }
+}

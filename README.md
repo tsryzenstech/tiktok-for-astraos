@@ -2,30 +2,33 @@
 
 # TikTok (for astraOS)
 
-TikTok on [astraOS](https://github.com/tnuproject/astraos): the official site, www.tiktok.com, in a window of its
-own, with **Bubble Motion**, the springs of astraOS.
+TikTok on [astraOS](https://github.com/tnuproject/astraos), in windows drawn in Lyra with **Bubble Motion**, the
+springs of astraOS. No browser is needed to look around; for your own account there is the official site.
 
 > **Not affiliated with TikTok.** This is an unofficial app. TikTok neither made, approves nor
 > supports it. TikTok and its logo are trademarks of TikTok Pte. Ltd. or its affiliates; they are used here only to say which service the app shows.
 
 ## What it does
 
-- It opens www.tiktok.com in a window that looks and moves like the others of astraOS. What is pressed gives way
-  and bounces back, and menus and dialogs grow out like bubbles. With reduced motion all of that is off.
-- Sign-in, cookies and history are in the folder of this app, apart from the browser.
-- The address is always to be seen, so that nobody has to guess where a password goes.
-- The keys for play and pause, and the player in the Control Center of astraOS, work with it.
+- A feed made of the hashtags and profiles you choose, one film after the other: wheel, arrow keys or swipe.
+- Profiles with their newest films, hashtags, a list of the profiles you follow **in this app**, films you kept.
+- The films play in the app, with the keys for play and pause and the player in the Control Center.
+- "Official site" opens www.tiktok.com in a window of this app, for signing in, liking, commenting and posting.
 
-It adds no blocker, takes no advertising away, downloads nothing and gets around no protection: what one
-sees is the site as TikTok serves it, under its terms.
+## What it cannot do, and why
+
+TikTok has no interface that gives other programs the "For you" feed, likes or comments of a person. The native part
+reads the pages that TikTok offers for embedding in other sites; they hold about ten films for a profile or a hashtag.
+Everything that needs an account happens on the official site. Following and keeping in this app stay on this computer.
+
+The app does not store films, adds no blocker to the official site and gets around no protection.
 
 ## What it is made with
 
-- **[Firefox](https://www.mozilla.org/firefox/)** by Mozilla (Mozilla Public License 2.0) shows the site. It
-  is the one that astraOS brings along; it is not changed and not part of this package. `app/bin/web` starts
-  it with settings and a profile of its own. Firefox is a trademark of the Mozilla Foundation.
-- `app/bin/dress.cfg`, `window.css`, `page.css` and `DressChild.sys.mjs` are the window and the springs.
-- `app/src` is the part in Lyra, which starts it all and has the page "App Info".
+- `app/src` is the app, in Lyra. `app/bin/engine.py` (Python, nothing but its own library) reads the pages for embedding.
+- **[mpv](https://mpv.io)** of astraOS plays the films.
+- **[Firefox](https://www.mozilla.org/firefox/)** by Mozilla (Mozilla Public License 2.0) shows the official site. It
+  is the one that astraOS brings along, unchanged and not part of this package. Firefox is a trademark of the Mozilla Foundation.
 
 ## Building
 

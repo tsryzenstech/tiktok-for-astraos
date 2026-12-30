@@ -1,55 +1,63 @@
 app "TikTok (for astraOS)"
-// The site runs in Firefox, which astraOS brings along, in a window dressed like one of the system
-// (bin/web starts it, bin/dress.cfg and what is named there dresses it). This part starts it, says
-// what the app is, and ends with it.
+// A client for TikTok that is at home on astraOS. It is not made by TikTok.
+state remark = none
 
-save greeted = false
-state wrong = ""
-state busy = false
-var web = none
-var begun = 0
-let TRY = app.env("DRESS_TRY") ?? ""       // (another address, for tests)
+on start { player.over = { over_() }; begin_(); spawn { let p = here(); load_(p) } }
+on reopen { open("main") }
+on quit { leaving = true; player.close(); app.live(none); if engine != none { engine.end() }; if web != none { sleep(1.5); if web != none { web.stop() } } }
+every 1 { tick_() }
+func hint_(s, sym = "check", bad = false) { remark = [text: t(s), at: now(), sym: sym, bad: bad] }
 
-on start { app.stay(); if greeted { begin() } else { open("hello") } }
-on reopen { if web == none and not busy { if greeted { begin() } else { open("hello") } } }
-on quit { if web != none { sleep(1.5); if web != none { web.stop() } } }
+component rail_(thin) { let k = trail[0].kind; column(gap: 3, align: thin ? .center : .fill) { gap(48)
+    if not thin { row(gap: 8) { symbol("tiktok-logo.fill", 25); text("TikTok", 19).weight(800) }.padding(13, 8).padding(bottom: 8) }
+    for n in NAMES { let x = n[0]; let on = k == x; if thin { column(gap: 5, align: .center) { symbol(on ? n[2] + ".fill" : n[2], 23).color(on ? RED : .text); text(t(n[1]), 10).weight(on ? 700 : 500).lines(1) }.padding(0, 9).width(70).round(12).hover().press(0.92).onTap { root_(x) } } else { row(gap: 15) { symbol(on ? n[2] + ".fill" : n[2], 23).color(on ? RED : .text); text(t(n[1]), 15).weight(on ? 720 : 560).color(on ? RED : .text).lines(1) }.padding(13, 0).height(42).round(12).hover().press(0.96).onTap { root_(x) } } }
+    divider().padding(4, 9)
+    if thin { column(gap: 5, align: .center) { symbol("user-circle", 23); text("Account", 10).weight(500).lines(1) }.padding(0, 9).width(70).round(12).hover().press(0.92).tip("For You, messages and your account, on the official site").onTap { site() } } else { row(gap: 15) { symbol("user-circle", 23); text("Your account", 15).weight(560).lines(1).fillWidth(); symbol("arrow-square-out", 14).color(.text3) }.padding(13, 0).height(42).round(12).hover().press(0.96).tip("For You, messages and your account, on the official site").onTap { site() }
+        if not mates.empty { text("Profiles", 12.5).weight(650).color(.text2).padding(13, 6).padding(top: 6); scroll { column(gap: 1, align: .fill) { for m in mates { let y = m; row(gap: 11) { face_(m.face, m.name, 32); text((m.name), 13.5).weight(560).lines(1).fillWidth() }.padding(11, 5).round(10).hover().press(0.97).onTap { who_(y.id) }.id(m.id) } } }.fill() } else { gap(); small(t("An unofficial app, not affiliated with {}.", "TikTok")).padding(13, 8) } }
+}.padding(thin ? 4 : 11, 6).width(thin ? 80 : 226).fillHeight() }
+component top_(w) { let fw = min(440, w - 170); stack { if trail.count > 1 { iconButton("caret-left.bold", tip: "Back") { back() }.at(0, 0.5).offset(20, 0).enter(.pop).exit(.fade) }
+    row(gap: 11) { field($find, hint: "A profile, #hashtag or address", bare: true, size: 14.5, onEnter: { v in seek_(find) }).id("find").fillWidth(); if find != "" { iconButton("x", tip: "Clear") { find = "" } }; stack { symbol("magnifying-glass", 18).color(.text2) }.press(0.85).onTap { seek_(find) } }.padding(17, 0).height(42).round(21).background(.field).border(.line, 1).width(fw).at(0.5, 0.5)
+    iconButton("gear-six", tip: "Settings") { go_([kind: "settings"]) }.at(1, 0.5).offset(-16, 0)
+}.width(w).height(62).titlebar() }
+component toast() { row(gap: 10) { symbol(remark.sym, 17).color(remark.bad ? #ff9f0a : RED); text((remark.text), 13).weight(550).lines(3).maxWidth(440) }.padding(17, 11).round(22).glass(.panel).border(.line, 1).shadow(20, 8) }
 
-func begin() {
-    if web != none { return }
-    wrong = ""; busy = true; begun = now()
-    for f in ["dress.cfg", "policies.json", "window.css", "page.css", "DressChild.sys.mjs", "info.html", "info.js", "icon.png"] { app.program(f) }
-    let p = app.program("web")
-    if p == none { fail("This app does not run on this kind of computer"); return }
-    try { web = process.start([p, files.path("app:x").folder, app.id, app.name, app.lang, TRY != "" ? TRY : SITE], onEnd: { c in ended(c) }) { l in nothing_(l) } } catch e { fail(str(e)); return }
-    spawn { sleep(6); busy = false }
+component settingsPage() { scroll { column(gap: 18, align: .fill) { text("Settings", 28).weight(800)
+    group("Account") { setting("Your account", sub: "For You, messages, LIVE, comments and uploads are on the official site, in a window of this app. There you sign in.") { button(opening ? "Opening…" : "Open", disabled: opening) { site() } } }
+    group("Playing") { setting("Again and again", sub: "Off: the next video comes by itself.") { toggle($me_.on) } }
+    group("On this computer") { setting("Your things", sub: t("{} profiles, {} hashtags, {} likes", mates.count, tags.count, likes.count)) { button("Forget…", style: .red, disabled: mates.empty and tags.empty and likes.empty and kept.empty and seen.empty) { if confirm("Forget everything?", "Profiles, hashtags, likes and what you kept go from this computer. This cannot be undone.", yes: "Forget", red: true) { mates = []; tags = []; likes = []; kept = []; seen = []; feed = none } } } }
+    infoBody()
+}.padding(30, 12).padding(bottom: 30).maxWidth(720) }.fill() }
+let WHAT = [
+    ["Not affiliated", "This is not an official app. TikTok neither made, approves nor supports it. “TikTok” and its logo are trademarks of TikTok Pte. Ltd. or its affiliates and only say which service the app shows."],
+    ["How it gets the videos", "TikTok gives no interface with which another app may show a feed. This app reads the pages that TikTok makes for showing profiles and hashtags on other sites. They hold the newest or most seen ten or so videos of each."],
+    ["Your account", "For You, comments, messages, LIVE and uploads are only on the official site. The app opens it in a window of its own, in Firefox by Mozilla, which astraOS brings along. What you sign in with stays there."],
+    ["What stays here", "Profiles you follow in this app, hashtags, likes and what you keep are only on this computer. TikTok sees the address of your connection and which pages are asked for."],
+    ["Made with", "Python, Firefox (Mozilla Public License 2.0) and mpv, the player of astraOS, by its contributors (GPL 2 or later)."],
+    ["Free software", "GNU GPL 3 or later. The icon belongs to TikTok."]]
+component fact(name, words_) { column(gap: 3, align: .start) { text(name, 12.5).weight(600); text(words_, 12.5).color(.text2) }.fillWidth() }
+component infoBody() { column(gap: 14, align: .fill) {
+    row(gap: 14) { appIcon(60).round(14).enter(.pop); column(gap: 2, align: .start) { text("TikTok (for astraOS)", 16).weight(650); small(t("Version {}", app.version)); small(t("An unofficial app, not affiliated with {}.", "TikTok")) } }
+    column(gap: 13, align: .start) { for f in WHAT { fact(t(f[0]), t(f[1])) } }.padding(18, 16).round(14).background(.field).fillWidth()
+    for l in [["Source of this app", "https://github.com/tsryzenstech/tiktok-for-astraos"], ["TikTok", "https://www.tiktok.com"], ["Terms of TikTok", "https://www.tiktok.com/legal/terms-of-service"], ["Firefox", "https://www.mozilla.org/firefox/"], ["mpv", "https://mpv.io"]] { row(gap: 9) { symbol("arrow-square-out", 16).color(.text2); text(l[0], 13) }.padding(10, 7).round(8).hover().press(0.97).onTap { app.open(l[1]) } }
+} }
+window info "App Info", width: 500, height: 660, minWidth: 380 { scroll { infoBody().padding(22).padding(top: 48) }.fill() }
+
+window main "TikTok (for astraOS)", width: 1180, height: 820, minWidth: 720, minHeight: 540 {
+    let p = here(); let k = p.kind; let thin = win.width < 960; let side = thin ? 80 : 226; let w = win.width - side
+    stack { row(gap: 0, align: .fill) { rail_(thin)
+        column(gap: 0, align: .fill) { top_(w); stack { if broken != "" { nothing("warning-circle", "This did not work", t(broken)) } else if k == "reel" { reelPage(w, win.height - 62) } else if k == "feed" { feedPage(w) } else if k == "find" { findPage(w) } else if k == "tag" { tagPage(p, w) } else if k == "who" { whoPage(p, w) } else if k == "mates" { matesPage(w) } else if k == "likes" { listPage(likes, t("Likes"), "likes", "heart", t("Press the heart beside a video, or press it twice."), w) } else if k == "kept" { listPage(kept, t("Kept"), "kept", "bookmark-simple", t("Press the bookmark beside a video."), w) } else { settingsPage() } }.fill() }.fill() }.fill()
+        if remark != none { toast().at(0.5, 1).offset(0, -22).enter(.pop).exit(.fade) }
+    }.fill().key("space") { if here().kind == "reel" { player.toggle() } }.key("down") { if here().kind == "reel" { step_(1) } }.key("up") { if here().kind == "reel" { step_(-1) } }.key("l") { if here().kind == "reel" { like_(now__()) } }.key("m") { me_.muted = not me_.muted; player.set("mute", me_.muted) }.key("escape") { back() }.key("/") { win.focus("find") }
 }
-func nothing_(l) { }
-func ended(c) {
-    web = none; busy = false
-    if c == 0 or now() - begun > 20 { app.quit() }
-    else { fail(c == 40 ? "Firefox, which this app needs, is not on this computer" : "The window could not be opened") }
+menu "Playback" { let on = here().kind == "reel"
+    command("Play or Pause", symbol: "play", keys: "cmd+p", disabled: not on) { player.toggle() }
+    command("Next", symbol: "caret-down", keys: "cmd+down", disabled: not on) { step_(1) }
+    command("Back", symbol: "caret-up", keys: "cmd+up", disabled: not on) { step_(-1) }
+    line(); command("Like", symbol: "heart", keys: "cmd+l", disabled: not on) { like_(now__()) }
 }
-func fail(s) { wrong = s; busy = false; open("hello") }
-
-component fact(name, words) { column(gap: 3, align: .start) { text(name, 12.5).weight(600); text(words, 12.5).color(.text2) }.fillWidth() }
-
-window hello "TikTok (for astraOS)", width: 460, height: 520, fixed: true {
-    column(gap: 0, align: .center) {
-        gap(26); appIcon(104).round(24).enter(.pop); gap(16); text("TikTok (for astraOS)", 21).weight(650).enter(.up)
-        gap(6); text(t("An unofficial app, not affiliated with {}.", COMPANY), 12).color(.text2).enter(.up); gap(20)
-        column(gap: 13, align: .start) { for f in FACTS { fact(t(f[0]), t(f[1])) } }.padding(18, 16).round(14).background(.field).fillWidth().enter(.up)
-        gap(); if wrong != "" { text(t(wrong), 12.5).color(.red).enter(.pop); gap(8) }
-        row(gap: 10) { button("App Info") { open("info") }; button(busy ? "Opening…" : "Open", style: .main, disabled: busy) { greeted = true; begin(); sleep(3); if web != none { win.close() } } }
-        gap(22)
-    }.fill().padding(28, 0)
+menu "Go" {
+    command("Back", symbol: "caret-left", keys: "cmd+[") { back() }
+    command("Search", symbol: "magnifying-glass", keys: "cmd+f") { win.focus("find") }
+    line(); for i, n in NAMES { let x = n[0]; command(n[1], symbol: n[2], keys: "cmd+" + str(i + 1)) { root_(x) } }
+    line(); command("Your account…", symbol: "user-circle") { site() }; command("App Info", symbol: "info") { open("info") }
 }
-
-window info "App Info", width: 460, height: 520, minWidth: 380 {
-    scroll { column(gap: 14, align: .fill) {
-        row(gap: 14) { appIcon(60).round(14).enter(.pop); column(gap: 2) { text("TikTok (for astraOS)", 16).weight(650); small(t("Version {}", app.version)) } }
-        column(gap: 13, align: .start) { for f in ABOUT { fact(t(f[0]), t(f[1], COMPANY)) } }.padding(18, 16).round(14).background(.field).fillWidth()
-        for l in LINKS { row(gap: 9) { symbol("arrow-square-out", 16).color(.text2); text(l[0], 13) }.padding(10, 7).round(8).hover().press(0.97).onTap { app.open(l[1]) } }
-    }.padding(22) }.fill()
-}
-
-menu "File" { command("App Info", symbol: "info") { open("info") } }

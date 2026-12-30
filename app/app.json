@@ -1,9 +1,9 @@
 {
   "id": "tiktok-for-astraos",
   "name": "TikTok (for astraOS)",
-  "version": "1.0",
+  "version": "2.0",
   "author": "ryzen's tech!",
-  "about": "TikTok on astraOS: the official site in a window of its own, with Bubble Motion. Unofficial app, not affiliated with TikTok. Runs in Firefox by Mozilla.",
+  "about": "TikTok on astraOS, drawn anew: videos of the profiles and hashtags you choose, in a player that moves with Bubble Motion, without an account; For You, messages and your account in a window with the official site. Unofficial app, not affiliated with TikTok.",
   "icon": "icon.png",
   "category": "media",
   "words": [
