@@ -1,13 +1,3 @@
-// What this app shows on a phone, and what is said about it. How it does so is in main.lyra, which all apps of this kind share
-// (mobile/clients/site of github.com/tnuproject/astraos).
-let NAME = "TikTok"
-let SITE = "https://www.tiktok.com/foryou"
-let HOSTS = ["tiktok.com", "tiktokv.com"]
-let COMPANY = "TikTok"
-/// The places in the bar below: symbol, name, address. None: the site has a bar of its own.
-let SECTIONS = []
-let DRESS = ""
-let FACTS = [["All of TikTok", "The official site: For You, Following, messages, LIVE and your profile, with your own sign-in."], ["Why the site", "TikTok gives its videos and accounts to no other program. That is why this app shows the official site."], ["Only yours", "Sign-in and history are kept in this app, apart from your browser."]]
-/// What has to be known first, for a service that everybody has at a place of their own: a hint and a word about it.
-let ASKS = none
-let LINKS = [["github.com/tsryzenstech/tiktok-for-astraos", "https://github.com/tsryzenstech/tiktok-for-astraos"], ["tiktok.com", "https://www.tiktok.com/foryou"]]
+// The official site opens in the browser: this app shows no page of TikTok.
+let SITE = "https://www.tiktok.com/"
+func site(u = SITE) { player.pause(); app.open(u) }

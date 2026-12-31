@@ -1,0 +1,68 @@
+// The way to TikTok, for phones: the pages that TikTok makes for showing profiles, hashtags and videos on other sites (its
+// embeds, see developers.tiktok.com/doc/embed-creator-profiles), without an account. On computers bin/engine.py reads them.
+state broken = ""
+let HOME = app.env("TIKTOK_AT") ?? "https://www.tiktok.com"       // (another address, for tests)
+let KEEP = 600
+var pages__ = [:]
+func begin_() { }
+
+func web_(u) {
+    let r = none; try { r = http.get(u, headers: ["User-Agent": "Mozilla/5.0 (Linux; Android) tiktok-for-astraos/" + app.version], wait: 15) } catch e { throw t("TikTok cannot be reached") }
+    if r.status in [400, 404] { throw t("There is no such profile") }; if not r.ok { throw t("TikTok says {}", r.status) }
+    return r
+}
+/// One embed, and only once in ten minutes.
+func page_(p) {
+    let k = pages__[p]; if k != none and now() - k.at < KEEP { return k.r }
+    let s = web_(HOME + p).text; if not s.has("__FRONTITY_CONNECT_STATE__") { throw t("TikTok gives this only on its own site") }
+    let j = try s.after("__FRONTITY_CONNECT_STATE__").after(">").before("</script>").json(); let r = none
+    for n, v in j?.source?.data ?? [:] { if kind(v) == "table" and v.videoList != none { r = v } }
+    if r == none or r.isError == true { throw t("There is nothing here") }
+    if pages__.count > 60 { pages__ = [:] }; pages__[p] = [at: now(), r: r]; return r
+}
+/// (the number of a video begins with the second in which it was made)
+func made_(id) { let n = id.number(); return n == none ? 0 : floor(n / 4294967296) }
+func num_(x) { return x == none ? 0 : kind(x) == "number" ? x : (str(x).number() ?? 0) }
+func video_(v, w = none) { let n = v.authorUniqueId ?? w?.id ?? ""
+    return [id: str(v.id), text: v.desc ?? "", who: n, name: w?.name ?? n, face: w?.face ?? "", sure: w?.sure ?? false, pic: (v.originCoverUrl ?? "") != "" ? v.originCoverUrl : v.coverUrl ?? "", play: v.playAddr ?? "", plays: num_(v.playCount), w: num_(v.width), h: num_(v.height), at: made_(str(v.id))] }
+func profile_(u) { let u = u.trim().replace("@", "").lower(); if u == "" or u.has(" ") or u.has("/") or u.count > 40 { throw t("There is no such profile") }
+    let r = page_("/embed/@" + u.url()); let i = r.userInfo; if (i?.uniqueId ?? "") == "" { throw t("There is no such profile") }
+    let w = [id: i.uniqueId, name: (i.nickname ?? "") == "" ? i.uniqueId : i.nickname, face: i.avatarThumbUrl ?? "", sure: i.verified == true, fans: num_(i.followerCount), hearts: num_(i.heartCount), follows: num_(i.followingCount), about: i.signature ?? "", shut: i.privateAccount == true]
+    w.list = r.videoList.filter({ it.privateItem != true }).map({ v in video_(v, w) }); return w }
+func hash_(x) { let x = x.lower().replace("#", "").replace(" ", ""); if x == "" { throw t("There is nothing here") }
+    let r = page_("/embed/tag/" + x.url()); let i = r.embedInfo; return [tag: x, views: num_(i?.viewCount), count: num_(i?.videoCount), pic: i?.coverUrl ?? "", about: i?.description ?? "", list: r.videoList.map({ v in video_(v) })] }
+/// The videos of those one follows and of the hashtags one likes, taken in turn, the newest of each first.
+func feed__(us, ts) { let all = us.map({ ["who", it] }) + ts.map({ ["tag", it] }); let got = all.map({ none }); let bad = ""; let left = all.count; let g = gate()
+    if all.empty { return [] }
+    for i, x in all { let n = i; let y = x; spawn { try { got[n] = (y[0] == "who" ? profile_(y[1]) : hash_(y[1])).list.filter({ it.play != "" }).sorted({ 0 - it.at }) } catch e { bad = str(e) }; left -= 1; if left == 0 { g.open(true) } } }
+    g.wait(); let good = got.filter({ it != none }); if good.empty { throw bad }
+    let o = []; let had = [:]; let most = 0; for l in good { most = max(most, l.count) }
+    for i in 0..max(0, most - 1) { for l in good { let v = l[i]; if v != none and had[v.id] == none { had[v.id] = true; o.add(v) } } }
+    return o }
+/// The address of a video runs out after a while: here is a new one.
+func fresh_(v) { let u = v.who.lower(); pages__.remove("/embed/@" + u.url()); let x = profile_(u).list.find({ it.id == v.id and it.play != "" }); if x == none { throw t("TikTok gives this video only on its own site") }; return x.play }
+/// An address of TikTok that was put where one searches.
+func look_(u) {
+    if u.has("vm.tiktok.com/") or u.has("vt.tiktok.com/") or u.has("tiktok.com/t/") { u = web_(u).url ?? u }
+    if u.has("tiktok.com/@") { let a = u.after("tiktok.com/@"); let n = a.before("/").before("?"); let w = profile_(n); if not a.has("/video/") { return [who: w.id] }; let id = a.after("/video/").before("?").before("/"); return [who: w.id, video: w.list.find({ it.id == id and it.play != "" }), url: "https://www.tiktok.com/@" + n + "/video/" + id] }
+    if u.has("tiktok.com/tag/") { return [tag: u.after("tiktok.com/tag/").before("?").before("/").lower()] }
+    throw t("There is nothing here") }
+func tt(what, with = [:]) { return what == "who" ? profile_(with.u) : what == "tag" ? hash_(with.t) : what == "feed" ? feed__(with.us, with.ts) : what == "fresh" ? fresh_(with.v) : what == "look" ? look_(with.u) : forget__() }
+func forget__() { pages__ = [:] }
+
+// What the person keeps: on this phone, and nowhere else
+save me_ = [volume: 90, muted: false, on: true, begun: false]
+save mates = []          // profiles one follows: id, name, face, sure
+save tags = []           // hashtags one likes
+save likes = []
+save kept = []
+save seen = []
+func mate(u) { return mates.some({ it.id == u }) }
+func mate_(w) { if mate(w.id) { mates.removeWhere({ it.id == w.id }) } else { mates.insert(0, [id: w.id, name: w.name, face: w.face, sure: w.sure]); hint_(t("You follow {}", w.name), "user-check") }; feedAt = 0 }
+func tag_(x) { if tags.has(x) { tags.remove(x) } else { tags.add(x) }; feedAt = 0 }
+func liked(v) { return v != none and likes.some({ it.id == v.id }) }
+func like_(v) { if liked(v) { likes.removeWhere({ it.id == v.id }) } else { likes.insert(0, v.copy()); burst += 1 } }
+func has_(v) { return v != none and kept.some({ it.id == v.id }) }
+func keep_(v) { if has_(v) { kept.removeWhere({ it.id == v.id }) } else { kept.insert(0, v.copy()); hint_("Kept", "bookmark-simple") } }
+state burst = 0
+func short_(n) { let n = n ?? 0; let s = { v in v >= 100 ? str(round(v)) : (app.lang == "en" ? str(round(v, to: 1)) : str(round(v, to: 1)).replace(".", ",")) }; return n >= 1000000000 ? t("{}B", s(n / 1000000000)) : n >= 1000000 ? t("{}M", s(n / 1000000)) : n >= 1000 ? t("{}K", s(n / 1000)) : str(n) }

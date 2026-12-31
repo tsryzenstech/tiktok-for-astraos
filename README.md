@@ -32,10 +32,11 @@ The app does not store films, adds no blocker to the official site and gets arou
 
 ## On phones
 
-On a phone with astraOS it shows the official site, dressed for a phone: a bar of its own below, back by the edge, downloads and
-sharing with those of the system, and sign-in and history apart from the browser. The common half of such apps is
-[mobile/clients/site](https://github.com/tnuproject/astraos/tree/mobile/mobile/clients/site) of astraOS; what is special to
-this one is `app/phone/src/site.lyra`.
+On a phone with astraOS it is an app of its own in Lyra (`app/phone/src`): a feed as large as the screen, one video after the
+other under the finger, with hashtags, profiles, likes and what one keeps, all on the phone and without an account. It reads
+the same pages that TikTok makes for other sites as the app for computers does (`app/phone/src/line.lyra` does what
+`app/bin/engine.py` does there) and plays the videos with the player of the phone. It shows no page of TikTok; the official
+site, with For You, comments and the account, opens in the browser.
 
 ## Building
 
