@@ -30,6 +30,13 @@ The app does not store films, adds no blocker to the official site and gets arou
 - **[Firefox](https://www.mozilla.org/firefox/)** by Mozilla (Mozilla Public License 2.0) shows the official site. It
   is the one that astraOS brings along, unchanged and not part of this package. Firefox is a trademark of the Mozilla Foundation.
 
+## On phones
+
+On a phone with astraOS it shows the official site, dressed for a phone: a bar of its own below, back by the edge, downloads and
+sharing with those of the system, and sign-in and history apart from the browser. The common half of such apps is
+[mobile/clients/site](https://github.com/tnuproject/astraos/tree/mobile/mobile/clients/site) of astraOS; what is special to
+this one is `app/phone/src/site.lyra`.
+
 ## Building
 
     bash pack.sh OUT.apkg KEY

@@ -73,3 +73,6 @@ What stays here = Lo que se queda aquí
 Made with = Hecha con
 Free software = Software libre
 There is no way to the internet = No hay conexión a internet
+All of TikTok = Todo TikTok
+The official site: For You, Following, messages, LIVE and your profile, with your own sign-in. = El sitio oficial: Para ti, Siguiendo, mensajes, LIVE y tu perfil, con tu propio acceso.
+TikTok gives its videos and accounts to no other program. That is why this app shows the official site. = TikTok no da sus vídeos ni sus cuentas a ningún otro programa. Por eso esta app muestra el sitio oficial.
