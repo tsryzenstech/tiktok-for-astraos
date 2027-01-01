@@ -16,9 +16,9 @@ func now__() { return reel[spot] }
 func show_(l, v, name) { let r = l.filter({ it.play != "" }); if r.empty { return }; reel = r; let i = v == none ? 0 : max(0, reel.findIndex({ it.id == v.id }) ?? 0); way = 1; if here().kind != "reel" { trail.add([kind: "reel"]) }; run_(i, true) }
 /// The feed itself lies in the first page, and goes on where one was.
 var feedSpot = 0
-func reel_() { if here().kind != "feed" or feed == none or feed.empty { return }; reel = feed; run_(min(feedSpot, feed.count - 1), true) }
+func reel_() { if here().kind != "feed" or feed == none or feed.empty { return }; reel = lot_(); if reel.empty { shut(); return }; run_(min(feedSpot, reel.count - 1), true) }
 func run_(i, first = false) {
-    let v = reel[i]; if v == none { return }; if first { tried = 0 }; spot = i; if here().kind == "feed" { feedSpot = i }; fault = ""; wordy = false; pull = 0; trial += 1; player.wrong = ""; player.w = 0; player.load(v.play); player.set("mute", me_.muted)
+    let v = reel[i]; if v == none { return }; if first { tried = 0 }; spot = i; if here().kind == "feed" { feedSpot = i }; fault = ""; wordy = false; pull = 0; trial += 1; if first { watch_(v) }; player.wrong = ""; player.w = 0; player.load(v.play); player.set("mute", me_.muted); if speed_ != 1 { player.set("speed", speed_) }
     seen = [v.id] + seen.filter({ it != v.id }).take(400)
 }
 func step_(d) { let i = spot + d; if i < 0 or i >= reel.count { pull = 0; if d > 0 and here().kind == "feed" { hint_("That is all for now", "check"); feedAt = 0; spawn { feed_(true); feedSpot = 0 } }; return }; way = d; run_(i, true) }
@@ -33,22 +33,33 @@ func tick_() {
 }
 func link_(v) { return "https://www.tiktok.com/@" + v.who + "/video/" + v.id }
 
+/// A finger that stays where it is opens the menu of the video.
+var held = 0
+var still_ = true
+var long_ = false
+func hold_(d, run) { if d.start == true { held += 1; still_ = true; long_ = false; let n = held; spawn { sleep(0.45); if held == n and still_ { long_ = true; try board.ask("buzz", "medium"); run() } } } else if d.end == true { held += 1 } else if abs(d.dx) + abs(d.dy) > 9 { still_ = false } }
+func was_() { let l = long_; long_ = false; return l }
+
 component deed_(sym, words_, on, color, run) { stack { symbol(sym, 33).color(on ? color : #ffffff).id(on ? "y" : "n").enter(.pop) }.size(58, 50).tip(words_).shadow(8, 1, #00000070).press(0.78).onTap { run() } }
-component reelPage(w, h) { let v = now__(); let low = here().kind == "feed" ? app.bottom + 72 : app.bottom + 12; if v == none { nothing("video", "There is nothing here", "") } else { let wide_ = player.w > 0 and player.w >= player.h * 0.8
+component reelPage(w, h) { let v = now__(); let low = here().kind == "feed" ? app.bottom + 72 : app.bottom + 12; if v == none { stack { column(gap: 10, align: .center) { symbol("users", 44).color(#ffffff80); text(side == "mates" and here().kind == "feed" ? "You do not follow anybody yet" : "There is nothing here", 17).weight(650).color(#ffffff); if side == "mates" and here().kind == "feed" { text("Write a name under Discover, or press the plus beside a video. That is kept on this phone.", 14).color(#ffffffa0).align(.center).maxWidth(w - 80) } }; if here().kind == "feed" { sides_().at(0.5, 0).offset(0, app.top + 8) } }.fill().background(#000000) } else { let wide_ = player.w > 0 and player.w >= player.h * 0.8
     stack { stack { gap() }.fill().background(#000000)
         stack {
             if v.pic != "" and player.w == 0 { photo(v.pic).fill().exit(.fade) }
             if wide_ { image("live:tiktok").fit().size(w, h) } else { image("live:tiktok").cover().size(w, h).opacity(player.w > 0 ? 1 : 0.01) }
             if fault != "" { stack { gap() }.fill().background(#000000a0); column(gap: 14, align: .center) { symbol("warning-circle", 36).color(#ffffffc0); text(fault, 15).weight(600).color(#ffffff).align(.center).lines(4).maxWidth(w - 90); button("Open on the site", style: .glass) { let x = now__(); site(link_(x)) } } } else if player.w == 0 or player.busy { ring(none, 40) } else if player.paused { symbol("play.fill", 64).color(#ffffffa0).enter(.pop).exit(.fade) }
-        }.size(w, h).offset(0, pull).id(v.id).enter(way > 0 ? .up : .down).exit(.fade).onTap { player.toggle() }.onDouble { let x = now__(); if not liked(x) { like_(x) } }.onDrag { d in if d.end == true { if d.dy < -60 { step_(1) } else if d.dy > 60 { step_(-1) } else { pull = 0 } } else { pull = d.dy * ((d.dy < 0 and spot >= reel.count - 1) or (d.dy > 0 and spot == 0) ? 0.25 : 1) } }
+        }.size(w, h).offset(0, pull).id(v.id).enter(way > 0 ? .up : .down).exit(.fade)
+        if (reel[spot + 1]?.pic ?? "") != "" { photo(reel[spot + 1].pic).size(w, h).offset(0, h + pull).id("below") }; if pull > 1 and spot > 0 and (reel[spot - 1].pic ?? "") != "" { photo(reel[spot - 1].pic).size(w, h).offset(0, pull - h).id("above") }
         if burst > 0 { symbol("heart.fill", 120).color(RED).id("b" + str(burst)).enter(.pop).exit(.fade).opacity(0) }
         stack { gap() }.size(w, 260 + low).background(gradient(#00000000, #000000a8)).at(0, 1).still()
+        if not bare_ {
         row(gap: 6, align: .end) {
             column(gap: 7, align: .start) { row(gap: 6) { text(("@" + v.who), 17).weight(720).color(#ffffff).lines(1); if v.sure { symbol("seal-check.fill", 15).color(CYAN) } }.press(0.96).onTap { let x = now__(); who_(x.who) }; if v.text != "" { text((v.text), 14.5).color(#fffffff0).lines(wordy ? 12 : 2).leading(1.35).onTap { wordy = not wordy } }; row(gap: 6) { symbol("play.fill", 11).color(#ffffffa0); text(short_(v.plays), 12.5).color(#ffffffb0); if v.at > 0 { text("·  " + when(v.at), 12.5).color(#ffffffb0) } } }.fillWidth().padding(bottom: 8)
             column(gap: 11, align: .center) {
                 stack { face_(v.face, v.name, 48).border(#ffffff, 1.5); if not mate(v.who) { stack { symbol("plus.bold", 12).color(#ffffff) }.size(22, 22).round(11).background(RED).at(0.5, 1).offset(0, 9).press(0.8).onTap { let x = now__(); mate_([id: x.who, name: x.name, face: x.face, sure: x.sure]) }.exit(.pop) } }.press(0.92).onTap { let x = now__(); who_(x.who) }; gap(3)
-                deed_("heart.fill", "Like", liked(v), RED, { like_(now__()) }); deed_("bookmark-simple.fill", "Keep", has_(v), #face15, { keep_(now__()) }); deed_("chat-circle-dots.fill", "Comments", false, RED, { site(link_(now__())) }); deed_("share-fat.fill", "Share", false, RED, { board.ask("share", [link_(now__())]) }) }
-        }.padding(left: 16, right: 8, bottom: low + 8).width(w).at(0, 1)
-        stack { stack { gap() }.fill().background(#ffffff30); stack { gap() }.size(max(1, w * (player.length > 0 ? min(1, player.pos / player.length) : 0)), 3).background(#ffffff).at(0, 0.5) }.size(w, 3).at(0, 1).offset(0, 0 - low)
-        row(gap: 10) { if here().kind == "reel" { stack { symbol("caret-left.bold", 20).color(#ffffff) }.size(44, 44).round(22).background(#00000045).press(0.85).tip("Back").onTap { back() } }; gap(); for x in [[me_.muted ? "speaker-x.fill" : "speaker-high.fill", "s", false], ["repeat.bold", "r", me_.on]] { let k = x[1]; stack { symbol(x[0], 19).color(x[2] ? CYAN : #ffffff) }.size(44, 44).round(22).background(#00000045).press(0.85).tip(k == "s" ? "Sound" : me_.on ? "Again and again" : "On to the next").onTap { if k == "s" { me_.muted = not me_.muted; player.set("mute", me_.muted) } else { me_.on = not me_.on; hint_(me_.on ? "Again and again" : "On to the next", "repeat") } } } }.padding(left: 12, right: 12).width(w).at(0, 0).offset(0, app.top + 6)
-    }.fill().clip() } }
+                deed_("heart.fill", "Like", liked(v), RED, { like_(now__()) }); deed_("bookmark-simple.fill", "Keep", has_(v), #face15, { keep_(now__()) }); deed_("chat-circle-dots.fill", "Comments", false, RED, { site(link_(now__())) }); deed_("share-fat.fill", "Share", false, RED, { board.ask("share", [link_(now__())]) }); deed_("dots-three.bold", "Options…", false, RED, { sheet_ = now__() }) }
+        }.padding(left: 16, right: 8, bottom: low + 8).width(w).at(0, 1) }
+        line_(w, low)
+        stack { gap() }.size(w, 150).background(gradient(#00000078, #00000000)).at(0, 0).still()
+        if here().kind == "feed" and not bare_ { sides_().at(0.5, 0).offset(0, app.top + 8) }
+        if not bare_ { row(gap: 10) { if here().kind == "reel" { stack { symbol("caret-left.bold", 20).color(#ffffff) }.size(44, 44).round(22).background(#00000045).press(0.85).tip("Back").onTap { back() } }; gap(); stack { symbol(me_.muted ? "speaker-x.fill" : "speaker-high.fill", 18).color(#ffffff) }.size(42, 42).round(21).background(#00000045).press(0.85).tip("Sound").onTap { me_.muted = not me_.muted; player.set("mute", me_.muted) } }.padding(left: 12, right: 12).width(w).at(0, 0).offset(0, app.top + 6) }
+    }.fill().clip().press(1).onTap { if was_() { } else if bare_ { bare_ = false } else { player.toggle() } }.onDouble { let x = now__(); if not liked(x) { like_(x) } }.onDrag { d in hold_(d, { sheet_ = now__() }); if d.end == true { if d.dy < -60 { step_(1) } else if d.dy > 60 { step_(-1) } else { pull = 0 } } else { pull = d.dy * ((d.dy < 0 and spot >= reel.count - 1) or (d.dy > 0 and spot == 0) ? 0.25 : 1) } } } }

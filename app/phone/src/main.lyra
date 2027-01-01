@@ -13,8 +13,9 @@ component toast() { row(gap: 10) { symbol(remark.sym, 18).color(remark.bad ? #ff
 
 component settings_() {
     group("Playing") { setting("Again and again", sub: "Off: the next video comes by itself.") { toggle($me_.on) } }
+    if not shut_.empty { group("Videos") { setting("Accounts not to be shown", sub: shut_.map({ "@" + it }).join(", ")) { button("Show them again") { shut_ = [] } } } }
     group("Account") { setting("Your account", sub: "For You, messages, LIVE, comments and uploads are only on the official site. It opens in the browser.") { button("Open") { site() } } }
-    group("On this phone") { setting("Your things", sub: t("{} profiles, {} hashtags, {} likes", mates.count, tags.count, likes.count)) { button("Forget…", style: .red, disabled: mates.empty and tags.empty and likes.empty and kept.empty and seen.empty) { if confirm("Forget everything?", "Profiles, hashtags, likes and what you kept go from this phone. This cannot be undone.", yes: "Forget", red: true) { mates = []; tags = []; likes = []; kept = []; seen = []; feed = none; me_.begun = false } } } }
+    group("On this phone") { setting("Your things", sub: t("{} profiles, {} hashtags, {} likes", mates.count, tags.count, likes.count)) { button("Forget…", style: .red, disabled: mates.empty and tags.empty and likes.empty and kept.empty and seen.empty) { if confirm("Forget everything?", "Profiles, hashtags, likes and what you kept go from this phone. This cannot be undone.", yes: "Forget", red: true) { mates = []; tags = []; likes = []; kept = []; seen = []; watched = []; asks = []; shut_ = []; feed = none; me_.begun = false } } } }
     group { setting("App Info") { button("Open") { go_([kind: "info"]) } } }
 }
 let WHAT = [
@@ -29,13 +30,14 @@ component infoPage(w) { column(gap: 0, align: .fill) { head_(t("App Info")); scr
     column(gap: 0, align: .fill) { for l in [["Source of this app", "https://github.com/tsryzenstech/tiktok-for-astraos"], ["TikTok", "https://www.tiktok.com"], ["Terms of TikTok", "https://www.tiktok.com/legal/terms-of-service"]] { row(gap: 11) { symbol("arrow-square-out", 18).color(.text2); text(l[0], 15.5) }.padding(15, 13).press(0.98).onTap { app.open(l[1]) } } }.round(20).background(.card).clip()
 }.padding(left: 16, right: 16, top: 6, bottom: app.bottom + 18) }.fill() }.fill().padding(top: app.top) }
 
-component page_of(p, w, h) { let k = p.kind; if k == "feed" { feedPage(w, h) } else if k == "reel" { reelPage(w, h) } else if k == "find" { findPage(w) } else if k == "tag" { tagPage(p, w) } else if k == "who" { whoPage(p, w) } else if k == "mates" { matesPage(w) } else if k == "likes" { listPage(likes, t("Likes"), "likes", "heart", t("Press the heart beside a video, or press it twice."), w) } else if k == "kept" { listPage(kept, t("Kept"), "kept", "bookmark-simple", t("Press the bookmark beside a video."), w) } else if k == "info" { infoPage(w) } else { youPage(w) } }
+component page_of(p, w, h) { let k = p.kind; if k == "feed" { feedPage(w, h) } else if k == "reel" { reelPage(w, h) } else if k == "find" { findPage(w) } else if k == "tag" { tagPage(p, w) } else if k == "who" { whoPage(p, w) } else if k == "mates" { matesPage(w) } else if k == "more" { morePage(w) } else if k == "info" { infoPage(w) } else { youPage(w) } }
 window main "TikTok (for astraOS)", width: 384, height: 832 {
     let p = here(); let k = p.kind; let w = win.width; let h = win.height; let film = k == "reel" or k == "feed" and chosen_()
-    if trail.count > 1 { app.back { back() } } else if k != "feed" { app.back { root_("feed"); spawn { feed_(); reel_() } } }
+    if trail.count > 1 or seeking or bare_ or sheet_ != none { app.back { back() } } else if k != "feed" { app.back { root_("feed"); spawn { feed_(); reel_() } } }
     stack {
         stack { if film or k == "feed" or k == "info" or trail.count > 1 { page_of(p, w, h) } else { stack { page_of(p, w, h) }.fill().padding(top: app.top) } }.fill().background(film ? #000000 : .window).id(k + str(trail.count) + (p.id ?? "")).enter(trail.count > 1 ? .right : .fade).exit(.fade)
-        if trail.count == 1 { stack { foot_() }.padding(left: 14, right: 14, bottom: app.bottom + 4).at(0.5, 1).enter(.up).exit(.down) }
+        if trail.count == 1 and not bare_ { stack { foot_() }.padding(left: 14, right: 14, bottom: app.bottom + 4).at(0.5, 1).enter(.up).exit(.down) }
+        if sheet_ != none { menuOf(sheet_) }
         if remark != none { toast().at(0.5, 0).offset(0, app.top + 56).enter(.pop).exit(.fade) }
     }.fill().bare(edges: true, dark: film or app.dark).background(film ? #000000 : .window)
 }

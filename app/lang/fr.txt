@@ -85,3 +85,12 @@ Profiles you follow in this app, hashtags, likes and what you keep are only on t
 Write a name under Discover, or press the plus beside a video. That is kept on this phone. = Écrivez un nom dans Découvrir, ou touchez le plus à côté d’une vidéo. Cela reste sur ce téléphone.
 That is all for now = C’est tout pour le moment
 TikTok says {} = TikTok répond {}
+Accounts not to be shown = Comptes masqués
+Show them again = Les montrer à nouveau
+For you = Pour toi
+Only the video = Seulement la vidéo
+Do not show {} = Ne pas montrer {}
+{} is not shown any more = {} n’est plus affiché
+Recent searches = Recherches récentes
+Profile = Profil
+Options… = Options…

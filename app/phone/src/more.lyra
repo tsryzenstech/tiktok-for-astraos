@@ -1,0 +1,49 @@
+// What came with 2.3: two feeds, a menu for a video, the last searches, a wall under Discover, and what one watched.
+save watched = []        // the last videos that were watched
+state bare_ = false      // nothing lies over the video
+state speed_ = 1
+state sheet_ = none      // the menu of a video
+save shut_ = []          // whose videos are not to come any more
+
+/// "Following" holds the profiles one follows, "For you" these and the hashtags one likes.
+state side = "for"
+func lot_() { let l = (feed ?? []).filter({ not shut_.has(it.who) }); return side == "mates" ? l.filter({ mate(it.who) }) : l }
+func side_(s) { if side == s { return }; side = s; feedSpot = 0; shut(); reel = []; way = s == "mates" ? -1 : 1; reel_() }
+component sides_() { row(gap: 20) { for x in [["mates", "Following"], ["for", "For you"]] { let k = x[0]; let on = side == k; column(gap: 5, align: .center) { text(x[1], 16.5).weight(on ? 720 : 600).color(on ? #ffffff : #ffffffa8).shadow(6, 1, #00000060); stack { gap() }.size(26, 2.5).round(1).background(on ? #ffffff : .clear) }.press(0.94).onTap { side_(k) } } } }
+
+func watch_(v) { watched.removeWhere({ it.id == v.id }); watched.insert(0, v.copy()); if watched.count > 90 { watched = watched.take(90) } }
+/// The address of a video that was kept runs out. A new one is asked for when it does not play (again_).
+component optionRow(sym, name, run, last = "") { row(gap: 15) { symbol(sym, 21); text(name, 16).weight(550).fillWidth(); if last != "" { text(last, 15).color(.text2) } }.padding(6, 12).press(0.985).onTap { run() } }
+component menuOf(v) { let x = v; sheet(close: { sheet_ = none }) { column(gap: 0, align: .fill) {
+    row(gap: 8) { for s in [0.5, 1, 1.5, 2] { let y = s; stack { text(str(s) + "×", 15).weight(650).color(speed_ == s ? #ffffff : .text) }.height(40).fillWidth().round(12).background(speed_ == s ? RED : .field).press(0.93).onTap { speed_ = y; player.set("speed", y) } } }.padding(bottom: 8)
+    optionRow("export", t("Share…"), { sheet_ = none; board.ask("share", [link_(x)]) }); optionRow("link", t("Copy the address"), { sheet_ = none; clip.set(link_(x)); hint_("Copied", "link") })
+    optionRow("eye-slash", t("Only the video"), { sheet_ = none; bare_ = true }); optionRow(me_.on ? "repeat" : "arrow-down", me_.on ? t("Again and again") : t("On to the next"), { me_.on = not me_.on })
+    optionRow("heart-break", t("Do not show {}", "@" + x.who), { sheet_ = none; shut_.add(x.who); if mate(x.who) { mates.removeWhere({ it.id == x.who }) }; hint_(t("{} is not shown any more", "@" + x.who), "heart-break"); let l = reel.filter({ it.who != x.who }); if l.empty { back() } else { reel = l; run_(min(spot, l.count - 1), true) } })
+    optionRow("arrow-square-out", t("Open on the site"), { sheet_ = none; site(link_(x)) }) } } }
+/// Where one is in the video: a finger on the line goes to another place.
+state sought = none
+component line_(w, low) { let at = sought ?? (player.length > 0 ? min(1, player.pos / player.length) : 0); let high = sought != none ? 6 : 3
+    stack { stack { stack { gap() }.fill().background(#ffffff30); stack { gap() }.size(max(1, w * at), high).background(#ffffff).at(0, 0.5) }.size(w, high).round(high / 2).clip(); if sought != none { text(clock_(player.length * at) + " / " + clock_(player.length), 22).weight(700).color(#ffffff).shadow(8, 1, #00000080).offset(0, -60) } }.size(w, 26).at(0, 1).offset(0, 12 - low).onDrag { d in if player.length > 0 { let k = max(0, min(1, d.x / w)); if d.end == true { if sought != none { player.seek(player.length * k) }; sought = none } else if abs(d.dx) > 6 or sought != none { sought = k } } } }
+func clock_(s) { let s = floor(s ?? 0); return str(floor(s / 60)) + ":" + (s % 60 < 10 ? "0" : "") + str(s % 60) }
+
+// Discover
+state seeking = false
+save asks = []
+func asked_(q) { asks.removeWhere({ it == q }); asks.insert(0, q); if asks.count > 20 { asks = asks.take(20) } }
+state sights = none
+state sightsOf = ""
+var sightsAt = 0
+/// The wall under Discover: the most seen of two hashtags, other ones every hour, or of the one that was pressed above it.
+func two_() { let h = floor(now() / 3600); return [IDEAS[h % IDEAS.count], IDEAS[(h * 7 + 3) % IDEAS.count]] }
+func sights_(x = "") { if x == "" and sights != none and now() - sightsAt < 3600 { return }; sightsOf = x; sightsAt = now(); if x != "" { sights = none }; let l = x != "" ? [x] : two_(); let got = []; for y in l { try { got.add(tt("tag", [t: y]).list.filter({ it.play != "" and not shut_.has(it.who) })) } catch e { } }; if sightsOf != x { return }; let o = []; for i in 0..12 { for g in got { if g[i] != none { o.add(g[i]) } } }; sights = o }
+func meant_() { let q = find.trim().lower(); if q == "" { return [] }; let o = []; let p = q.replace("@", "").replace("#", ""); for m in mates { if m.id.has(p) or m.name.lower().has(p) { o.add([kind: "who", id: m.id, name: m.name, face: m.face]) } }; if not q.starts("@") { for x in (tags + IDEAS) { if x.has(p) and not o.some({ it.id == x }) { o.add([kind: "tag", id: x, name: "#" + x, face: ""]) } } }; return o.take(12) }
+component seekPage() { scroll { column(gap: 0, align: .fill) {
+    if find == "" { if not asks.empty { row { text("Recent searches", 13).weight(650).color(.text2).fillWidth(); text("Clear", 13).weight(650).color(.text2).press(0.94).onTap { asks = [] } }.padding(16, 6) }; for s in asks { let q = s; row(gap: 14) { symbol("clock-counter-clockwise", 18).color(.text2); text(q + "", 16).lines(1).fillWidth(); stack { symbol("x", 15).color(.text3) }.size(38, 30).press(0.85).onTap { asks.removeWhere({ it == q }) } }.padding(16, 9).press(0.985).onTap { seek_(q) }.id(q) } }
+    else { let q = find.trim(); let bare = q.replace("@", "").replace("#", "").replace(" ", "").lower(); if bare != "" { for k in [["at", "@" + bare, t("Profile")], ["hash", "#" + bare, t("Hashtag")]] { let y = k[1]; row(gap: 14) { stack { symbol(k[0], 19) }.size(42, 42).round(21).background(.field); text(y + "", 16).weight(620).lines(1).fillWidth(); text(k[2], 13.5).color(.text2) }.padding(16, 6).press(0.985).onTap { seek_(y) }.id(y) } }
+        for m in meant_() { let y = m; row(gap: 14) { if m.kind == "who" { face_(m.face, m.name, 42) } else { stack { symbol("magnifying-glass", 18).color(.text2) }.size(42, 42) }; text((m.name), 16).lines(1).fillWidth() }.padding(16, 6).press(0.985).onTap { if y.kind == "who" { seek_("@" + y.id) } else { seek_("#" + y.id) } }.id(m.kind + m.id) } }
+}.padding(bottom: low_()) }.fill().id("seek") }
+
+// Yours: the videos one liked, kept and watched, behind three signs
+state mine = "likes"
+component tabs_(l, at, run) { row(gap: 0) { for x in l { let v = x[1]; let on = v == at; column(gap: 9, align: .center) { symbol(on ? x[0] + ".fill" : x[0], 23).color(on ? .text : .text3); stack { gap() }.size(34, 2).round(1).background(on ? .text : .clear) }.fillWidth().press(0.94).onTap { run(v) } } }.fillWidth() }
+component count_(n, name) { column(gap: 1, align: .center) { text(short_(n), 18).weight(750); text(name, 13).color(.text2).lines(1) }.fillWidth() }

@@ -38,6 +38,11 @@ the same pages that TikTok makes for other sites as the app for computers does (
 `app/bin/engine.py` does there) and plays the videos with the player of the phone. It shows no page of TikTok; the official
 site, with For You, comments and the account, opens in the browser.
 
+Since 2.3 there are two feeds (Following, For you), a wall of videos under Discover with hashtags above it, a search that
+remembers, the videos one watched, and a menu when a finger stays on a video: speed, share, only the video, do not show this
+account. A finger on the line below goes to another place in the video. Comments, LIVE, messages and uploads need an account
+and are only on the official site.
+
 ## Building
 
     bash pack.sh OUT.apkg KEY
