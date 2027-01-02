@@ -2,7 +2,8 @@ app "TikTok (for astraOS)"
 // A client for TikTok that is at home on astraOS. It is not made by TikTok.
 state remark = none
 
-on start { player.over = { over_() }; begin_(); spawn { let p = here(); load_(p) } }
+on start { player.over = { over_() }; begin_(); spawn { let p = here(); load_(p) }; if app.env("TIKTOK_LINK") != none { spawn { link__(app.env("TIKTOK_LINK")) } } }
+on open(l) { for f in l { let s = str(f); if s.starts("http") { spawn { link__(s) } } } }
 on reopen { open("main") }
 on quit { leaving = true; player.close(); app.live(none); if engine != none { engine.end() }; if web != none { sleep(1.5); if web != none { web.stop() } } }
 every 1 { tick_() }

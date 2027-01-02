@@ -1,3 +1,3 @@
-// The official site opens in the browser: this app shows no page of TikTok.
+// What only the official site has opens as its own page within the app, under our bar.
 let SITE = "https://www.tiktok.com/"
-func site(u = SITE) { player.pause(); app.open(u) }
+func site(u = SITE) { player.pause(); openPage(u) }

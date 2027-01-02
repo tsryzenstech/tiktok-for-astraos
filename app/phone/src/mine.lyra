@@ -1,0 +1,105 @@
+// What there is for somebody who has signed in: For you and Following as TikTok makes them, comments, likes, reposts, what was
+// saved, profiles with everything in them, stories, the inbox. What the site does not have for the web opens as its own page.
+let ACCOUNT = [name: "TikTok", site: "www.tiktok.com", home: "https://www.tiktok.com/setting", login: "https://www.tiktok.com/login", out: ["/login", "/signup"], wide: true]
+func signed_() { feed = none; feedAt = 0; side = "for"; reel = []; if trail.count == 1 and here().kind == "feed" { spawn { feed_(); reel_() } } else { let p = here(); p.head = none; spawn { load_(p) } } }
+func hush_() { player.pause(); bench.pause(); eye.pause() }
+func need_() { if acc != none { return false }; signing = true; return true }
+state signing = false
+component signSheet() { sheet(close: { signing = false }) { signCard(t("Sign in to TikTok"), t("For you, comments, likes, reposts, messages and your own videos belong to your account.")) } }
+
+/// The feeds of the account; more of them comes while one watches.
+var feeds_ = [:]
+func own_(s) { return page_(s == "for" ? "feed" : "following", s == "for" ? [first: feeds_[s] == none] : [at: feeds_[s]?.next ?? "0"]) }
+func ownFeed(fresh) { let s = side == "mates" ? "mates" : "for"; if fresh { feeds_ = [:] }; if feeds_[s] == none { let r = own_(s); feeds_[s] = [list: r.list, next: r.next, more: s == "for" or r.more]; }; feed = feeds_[s].list; feedAt = now() }
+var growing = false
+func grow_() {
+    if growing { return }; growing = true; let at = here(); try {
+        if at.kind == "feed" and acc != none { let s = side == "mates" ? "mates" : "for"; let f = feeds_[s]; if f != none and f.more { let r = own_(s); let had = f.list.map({ it.id }); let l = r.list.filter({ not had.has(it.id) }); f.list = f.list + l; f.next = r.next; f.more = s == "for" ? true : r.more; if here().kind == "feed" and (side == "mates" ? "mates" : "for") == s { feed = f.list; reel = reel + l.filter({ not shut_.has(it.who) }) } } }
+        else if at.kind == "reel" and at.of != none { let o = at.of; if o.more { let had = o.list.count; more_(o); reel = reel + o.list.slice(had) } }
+    } catch e { }; growing = false }
+
+/// What one does is seen at once, and taken back if TikTok says no.
+func deed(v, k, count, what, on, with = [:]) { let was = v[k]; let many = v[count] ?? 0; v[k] = on; v[count] = max(0, many + (on ? 1 : -1)); reel = reel; if on { try board.ask("buzz", "light") }
+    spawn { try { let w = [id: v.id, on: on]; for a, b in with { w[a] = b }; page_(what, w) } catch e { v[k] = was; v[count] = many; reel = reel; hint_(str(e), "warning.fill", true) } } }
+func fromAcc(v) { return acc != none and v?.uid != none }
+func again__(v) { if need_() { return }; if v.uid == none { openPage(link_(v)); return }; deed(v, "again", "reposts", "repost", not v.again); if v.again { hint_(t("You have reposted this"), "repeat") } }
+func follow_(w) { if acc == none or (w.uid ?? "") == "" { mate_(w); return }; let was = w.rel ?? 0; let on = was == 0; w.rel = on ? 1 : 0; trail = trail; reel = reel; spawn { try { page_("follow", [uid: w.uid, sec: w.sec, on: on]); for v in reel { if v.uid == w.uid { v.rel = w.rel } }; reel = reel } catch e { w.rel = was; trail = trail; reel = reel; hint_(str(e), "warning.fill", true) } } }
+func knows_(v) { return fromAcc(v) ? (v.rel ?? 0) > 0 or v.who == acc.id : mate(v.who) }
+
+// ---- comments
+state words = none        // the comments of a video: v, list, next, more, total, wrong, to
+state wordsNew = ""
+state saying = false
+func words_(v) { shutPull(); words = [v: v, list: none, next: "0", more: true, total: v.says ?? 0, wrong: none, to: none]; wordsNew = ""; if acc == none { return }; spawn { moreWords() } }
+func shutPull() { pull = 0 }
+func moreWords() { let w = words; if w == none or w.busy == true { return }; w.busy = true; try { let r = page_("words", [id: w.v.id, at: w.next]); w.list = (w.list ?? []) + r.list; w.next = r.next; w.more = r.more; if r.total > 0 { w.total = r.total } } catch e { w.wrong = str(e); w.more = false }; w.busy = false; if words?.v?.id == w.v.id { words = w } }
+func replies_(c) { let w = words; if c.busy == true { return }; c.busy = true; words = w; try { let r = page_("words", [id: w.v.id, of: c.id, at: c.next ?? "0"]); c.list = (c.list ?? []) + r.list; c.next = r.next; c.more = r.more } catch e { hint_(str(e), "warning.fill", true) }; c.busy = false; words = w }
+func sayIt() { let s = wordsNew.trim(); let w = words; if s == "" or saying { return }; saying = true; let to = w.to; spawn { try { let r = page_("say", [id: w.v.id, text: s, of: to?.top ?? to?.id ?? "", to: to?.top != none ? to.id : ""]); wordsNew = ""; w.to = none; w.total += 1; w.v.says = (w.v.says ?? 0) + 1; if kind(r) == "table" { if to != none { let c = w.list.find({ it.id == (to.top ?? to.id) }); if c != none { c.list = [r] + (c.list ?? []) } } else { w.list = [r] + (w.list ?? []) } }; try board.ask("buzz", "light") } catch e { hint_(str(e), "warning.fill", true) }; saying = false; words = w } }
+func likeWord(c) { if need_() { return }; let w = words; c.on = not c.on; c.likes += c.on ? 1 : -1; words = w; spawn { try { page_("likeword", [id: w.v.id, cid: c.id, on: c.on]) } catch e { c.on = not c.on; c.likes += c.on ? 1 : -1; words = w; hint_(str(e), "warning.fill", true) } } }
+component wordRow(c, top) { let x = c; let under = top != none; row(gap: 11, align: .start) { face_(c.who.face, c.who.name, under ? 26 : 36).press(0.92).onTap { words = none; who_(x.who.id) }
+    column(gap: 4, align: .start) { row(gap: 5) { text((c.who.name), 13).weight(600).color(.text2).lines(1); if c.who.sure { symbol("seal-check.fill", 12).color(#20d5ec) }; if c.who.id == words.v.who { text("Creator", 11.5).weight(650).color(RED) } }
+        if c.to != "" { text(t("to {}", c.to), 12).color(.text3) }; if c.text != "" { text((c.text), 15).leading(1.35) }; for p in c.pics + (c.sticker != "" ? [c.sticker] : []) { let y = p; photo(p).size(118, 118).round(14).clip() }
+        row(gap: 16) { text(when(c.at), 12.5).color(.text3); text("Reply", 12.5).weight(650).color(.text2).press(0.92).onTap { if not need_() { let w = words; w.to = [id: x.id, name: x.who.name, top: top?.id]; words = w } } }
+        if not under { for r in c.list ?? [] { wordRow(r, c).id(r.id) }; let left = c.replies - (c.list ?? []).count; if left > 0 and c.more != false { row(gap: 7) { if c.busy == true { ring(none, 14) } else { symbol("caret-down.bold", 12).color(.text2) }; text(t("Show {} replies", left), 13).weight(600).color(.text2) }.padding(0, 4).press(0.96).onTap { spawn { replies_(x) } } } }
+    }.fillWidth()
+    column(gap: 2, align: .center) { symbol(c.on ? "heart.fill" : "heart", 17).color(c.on ? RED : .text3).id(c.on ? "y" : "n").enter(.pop); text(c.likes > 0 ? short_(c.likes) : "", 11.5).color(.text3) }.width(38).press(0.85).onTap { likeWord(x) } } }
+component wordsSheet(h) { let w = words; sheet(close: { words = none }, padding: 0) { column(gap: 0, align: .fill) {
+    text(w.total > 0 ? t("{} comments", short_(w.total)) : t("Comments"), 15.5).weight(700).center().height(46).fillWidth()
+    if acc == none { stack { signCard(t("Sign in to read and write comments"), t("TikTok shows comments only to who is signed in.")) }.padding(16, 4) }
+    else { scroll { column(gap: 17, align: .fill) { if w.list == none and w.wrong == none { stack { ring(none, 30) }.height(200).fillWidth() } else if (w.list ?? []).empty { nothing("chat-circle-dots", w.wrong == none ? "No comments yet" : "This did not work", w.wrong ?? t("Be the first to write one.")).height(240) } else { for c in w.list { wordRow(c, none).id(c.id) } }
+            if w.more and w.list != none { stack { ring(none, 22) }.height(44).fillWidth().id("more").onShow { spawn { moreWords() } } } }.padding(16, 6) }.height(h * 0.56)
+        if w.to != none { row(gap: 8) { text(t("Reply to {}", w.to.name), 13).color(.text2).lines(1).fillWidth(); symbol("x", 15).color(.text2).press(0.85).onTap { let w = words; w.to = none; words = w } }.padding(18, 7).enter(.up).exit(.fade) }
+        row(gap: 9) { for e in ["😂", "😍", "🔥", "😭", "👏", "🥰", "😳", "💀"] { let y = e; text(e, 24).center().fillWidth().press(0.8).onTap { wordsNew += y } } }.padding(14, 6)
+        row(gap: 10) { face_(acc.face, acc.name, 34); field($wordsNew, hint: "Say something nice…", size: 16, onEnter: { sayIt() }).fillWidth(); stack { if saying { ring(none, 20) } else { symbol("arrow-up.bold", 19).color(#ffffff) } }.size(40, 40).round(20).background(wordsNew.trim() == "" ? .field : RED).press(0.88).onTap { sayIt() } }.padding(left: 14, right: 12, top: 4, bottom: 10) }
+}.fillWidth() } }
+
+// ---- a profile, with all its walls
+func more_(o) { if o.busy == true or not o.more { return }; o.busy = true; try { let r = page_("of", [kind: o.kind, sec: o.sec, at: o.next]); o.list = o.list + r.list; o.next = r.next; o.more = r.more and not r.list.empty } catch e { o.wrong = str(e); o.more = false }; o.busy = false; trail = trail }
+func wallOf(p, k) { p.tab = k; if p.walls[k] == none { p.walls[k] = [kind: k, sec: p.head.sec, list: [], next: "0", more: true]; trail = trail; spawn { more_(p.walls[k]) } } else { trail = trail } }
+func whole_(p, id, sec = "") { let r = page_("who", [id: id, sec: sec]); p.head = r; p.walls = [:]; trail = trail; if not r.shut or r.rel > 0 or r.id == acc.id { wallOf(p, "videos") }; if r.story > 0 { try { p.story = page_("stories", [uid: r.uid]).list; trail = trail } } }
+/// A link that somebody wrote about themselves: it opens where such links open, in the app for it or in the browser.
+func bare(u) { return u.replace("https://", "").replace("http://", "").replace("www.", "").slice(0, 46) }
+func out_(u) { app.open(u.starts("http") ? u : "https://" + u) }
+component headOf(p, w, mine_) { let h = p.head; let x = p; column(gap: 0, align: .fill) {
+    // (the banner: the picture itself, large and soft behind the face)
+    stack { stack { gap() }.fill().background(gradient(#fe2c55, #25f4ee, kind: "slant")); if h.big != "" { photo(h.big).cover().size(w, 150 + app.top).opacity(0.75) }; stack { gap() }.fill().background(gradient(#00000030, app.dark ? #000000c8 : #ffffffd0)) }.size(w, 150 + app.top).clip()
+    column(gap: 10, align: .center) { stack { stack { face_(h.big != "" ? h.big : h.face, h.name, 100) }.size(108, 108).round(54).background(.window).border((p.story ?? []).empty ? .clear : #20d5ec, 3) }.press(0.95).onTap { if not (x.story ?? []).empty { show_(x.story, none, "story") } else { let y = x.head; faceBig = y.big } }.offset(0, 0)
+        row(gap: 6) { text((h.name), 22).weight(800).lines(1); if h.sure { symbol("seal-check.fill", 17).color(#20d5ec) } }; text(("@" + h.id), 14.5).color(.text2)
+        row(gap: 0) { for s in [[h.follows, "Following"], [h.fans, "Followers"], [h.hearts, "Likes"]] { count_(s[0], t(s[1])) } }.maxWidth(360)
+        if mine_ { row(gap: 9) { act_(t("Edit profile"), "pencil-simple", false, { openPage("https://www.tiktok.com/@" + acc.id) }); act_("", "export", false, { board.ask("share", [SITE + "@" + acc.id]) }) } }
+        else { row(gap: 9) { if h.rel > 0 { act_(h.rel == 2 ? t("Friends") : t("Following"), "user-check", true, { follow_(x.head) }).id("y").enter(.pop) } else { main_(t("Follow"), "user-plus", { follow_(x.head) }).id("n").enter(.pop) }; act_(t("Message"), "paper-plane-tilt", false, { openPage("https://www.tiktok.com/messages?u=" + x.head.uid, x.head.name) }); act_("", "export", false, { board.ask("share", [SITE + "@" + x.head.id]) }) } }
+        if h.about != "" { text((h.about), 14.5).leading(1.4).align(.center) }
+        if h.link != "" { row(gap: 6) { symbol("link-simple.bold", 15).color(.accent); text(bare(h.link), 14.5).weight(650).color(.accent).lines(1) }.padding(13, 8).round(18).background(.field).press(0.95).onTap { out_(x.head.link) } }
+        if h.live != "" and not mine_ { row(gap: 7) { symbol("broadcast.fill", 16).color(#ffffff); text("LIVE", 14).weight(800).color(#ffffff) }.padding(14, 8).round(18).background(RED).press(0.94).onTap { openPage("https://www.tiktok.com/@" + x.head.id + "/live", x.head.name) } }
+    }.padding(16, 0).offset(0, -56).padding(bottom: -46) } }
+state faceBig = ""
+component wallsOf(p, w, mine_) { let x = p; let k = p.tab ?? "videos"; let o = (p.walls ?? [:])[k]; let l = [["video", "videos"], ["repeat", "reposts"], ["heart", "liked"]] + (mine_ ? [["bookmark-simple", "kept"]] : [])
+    tabs_(l, k, { v in wallOf(x, v) }); if o == none { gap(200) } else { if not o.list.empty { wallMore(o, w - 32) }; if o.list.empty and not o.more { nothing(o.wrong == none ? "video" : "lock", o.wrong == none ? "There is nothing here" : k == "liked" ? "Only they can see this" : "This did not work", o.wrong ?? "").height(260) }; if o.more { stack { ring(none, 26) }.height(70).fillWidth().id("more" + str(o.list.count)).onShow { spawn { more_(o) } } } } }
+component wallMore(o, w) { let c = floor((w - 10) / 3); let y = o; column(gap: 5, align: .start) { for i, r in o.list.chunks(3) { row(gap: 5, align: .start) { for v in r { let z = v; stack { tile_(v, c, [], "") }.press(0.95).onTap { show_(y.list, z, "", y) }.id(v.id) } }.id(str(i)) } } }
+component whoAcc(p, w) { stack { scroll { column(gap: 14, align: .fill) { headOf(p, w, p.head.id == acc.id); if p.head.shut and p.head.rel == 0 and p.head.id != acc.id { nothing("lock", "This profile is private", "").height(260) } else { column(gap: 12, align: .fill) { wallsOf(p, w, p.head.id == acc.id) }.padding(16, 0) } }.padding(bottom: low_()) }.fill()
+    row { stack { symbol("caret-left.bold", 19).color(#ffffff) }.size(42, 42).round(21).background(#00000050).press(0.85).tip("Back").onTap { back() }; gap(); let x = p; stack { symbol("dots-three.bold", 20).color(#ffffff) }.size(42, 42).round(21).background(#00000050).press(0.85).tip("Options…").onTap { openPage("https://www.tiktok.com/@" + x.head.id, x.head.name) } }.padding(12, 0).width(w).at(0, 0).offset(0, app.top + 6) }.fill() }
+component faceSheet() { stack { stack { gap() }.fill().background(#000000e0); photo(faceBig).size(300, 300).round(150).clip().enter(.pop) }.fill().onTap { faceBig = "" }.enter(.fade).exit(.fade) }
+
+// ---- the inbox
+state news_ = none
+state newsWrong = ""
+func inbox_() { if acc == none { return }; try { news_ = page_("news"); newsWrong = "" } catch e { newsWrong = str(e) } }
+let SAYS = [like: "likes your video", follow: "follows you now", comment: "has commented: {}", at: "has mentioned you: {}", repost: "has reposted your video", other: "has news for you"]
+component bigRow(sym, color, name, sub, run) { row(gap: 14) { stack { symbol(sym, 23).color(#ffffff) }.size(50, 50).round(25).background(color); column(gap: 2, align: .start) { text(name, 16.5).weight(650); text(sub, 13.5).color(.text2).lines(2) }.fillWidth(); symbol("caret-right", 15).color(.text3) }.padding(16, 9).press(0.985).onTap { run() } }
+component inboxPage(w) { column(gap: 0, align: .fill) { row { big_(t("Inbox")).fillWidth(); if acc != none { iconButton("arrow-clockwise", tip: "Reload") { spawn { inbox_() } } } }.padding(left: 16, right: 10, top: 6)
+    if acc == none { stack { signCard(t("Your messages and what is new"), t("Who likes, follows and comments, and your chats with friends.")) }.padding(16, 14); gap() } else { scroll { column(gap: 0, align: .fill) {
+        bigRow("paper-plane-tilt.fill", #2ea6ff, t("Messages"), t("Chats, stickers and shared videos, on TikTok’s own page"), { openPage("https://www.tiktok.com/messages", t("Messages")) })
+        bigRow("users.fill", #fe2c55, t("New friends"), t("Who TikTok thinks you know"), { openPage("https://www.tiktok.com/friends", t("New friends")) })
+        text("New", 14).weight(700).color(.text2).padding(left: 16, top: 14, bottom: 4)
+        if news_ == none { stack { if newsWrong == "" { ring(none, 28) } else { text((newsWrong), 14).color(.text2).align(.center) } }.height(160).fillWidth().padding(20, 0) } else if news_.empty { nothing("bell", "Nothing new", "").height(220) } else { for n in news_ { let x = n; row(gap: 13) { face_(n.who.face, n.who.name, 48).press(0.94).onTap { who_(x.who.id) }; column(gap: 2, align: .start) { text((n.who.name + (n.many > 1 ? " " + t("and {} more", n.many - 1) : "")), 15).weight(650).lines(1); text(t(SAYS[n.kind], n.text) + "  ·  " + when(n.at), 13.5).color(.text2).lines(2) }.fillWidth()
+            if n.video != none { if n.video.pic != "" { photo(n.video.pic).size(44, 58).round(8).clip() } } else if n.kind == "follow" and n.who.rel == 0 { button("Follow back", style: .main) { follow_(x.who) } } }.padding(16, 8).press(0.985).onTap { if x.video != none { spawn { link__("https://www.tiktok.com/@" + x.video.by + "/video/" + x.video.id) } } else { who_(x.who.id) } }.id(n.id) } }
+    }.padding(bottom: low_()) }.fill() } }.fill() }
+
+// ---- an address of TikTok, from wherever it comes
+func link__(u) { let u = u.starts("http") ? u : "https://" + u; try { let r = tt("look", [u: u]); if r.tag != none { topic_(r.tag) } else if r.video != none { show_([r.video], r.video, "") } else if r.who != none { who_(r.who) } else { openPage(r.url) } } catch e { if acc != none or u.has("/live") { openPage(u) } else { hint_(str(e), "warning.fill", true) } } }
+/// What is found for a few words: videos and people, for who has signed in.
+state found = none
+func foundFor(q) { found = [q: q, tab: "videos", list: none, who: none, wrong: none]; let f = found; try { f.list = page_("seek", [text: q]).list } catch e { f.wrong = str(e) }; if found?.q == q { found = f }; try { f.who = page_("seek", [text: q, kind: "who"]).who } catch e { f.who = [] }; if found?.q == q { found = f } }
+component foundPage(w) { let f = found; column(gap: 0, align: .fill) { head_("“" + f.q + "”"); tabs_([["video", "videos"], ["users", "who"]], f.tab, { v in let f = found; f.tab = v; found = f }); scroll { column(gap: 0, align: .fill) {
+    if f.tab == "videos" { if f.wrong != none { nothing("warning-circle", "This did not work", f.wrong).height(320) } else if f.list == none { stack { ring(none, 30) }.height(300).fillWidth() } else if f.list.empty { nothing("magnifying-glass", "Nothing found", "").height(320) } else { stack { pairs_(f.list, w - 24) }.padding(12, 12) } }
+    else if f.who == none { stack { ring(none, 30) }.height(300).fillWidth() } else { for u in f.who { let x = u; row(gap: 14) { face_(u.face, u.name, 52); column(gap: 1, align: .start) { row(gap: 5) { text((u.name), 16).weight(650).lines(1); if u.sure { symbol("seal-check.fill", 14).color(#20d5ec) } }; text(("@" + u.id + "  ·  " + t("{} followers", short_(u.fans))), 13.5).color(.text2).lines(1) }.fillWidth() }.padding(16, 9).press(0.985).onTap { who_(x.id) }.id(u.id) } } }.padding(bottom: low_()) }.fill() }.fill().padding(top: app.top) }

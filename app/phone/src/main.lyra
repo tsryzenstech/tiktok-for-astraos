@@ -2,26 +2,29 @@ app "TikTok (for astraOS)"
 // A client for TikTok that is at home on phones with astraOS. It is not made by TikTok, and shows none of its pages.
 state remark = none
 
-on start { player.over = { over_() }; spawn { feed_(); reel_() } }
-on quit { player.close(); app.live(none) }
-every 1 { tick_() }
+on start { pageStart(); player.over = { over_() }; let l = app.env("TIKTOK_LINK"); if l != none { if l.starts("/") { spawn { with_(l.split("|")) } } else { spawn { link__(l) } } } else { spawn { feed_(); reel_() } } }
+on open(l) { let had = []; for f in l { let s = str(f); if s.starts("http") { closePage(); spawn { link__(s) } } else if s.starts("/") { had.add(s) } }; if not had.empty { spawn { with_(had) } } }
+on news(what) { pageNews(what) }
+on quit { player.close(); eye.close(); bench.close(); app.live(none) }
+every 1 { tick_(); pageTick() }
 func hint_(s, sym = "check", bad = false) { remark = [text: t(s), at: now(), sym: sym, bad: bad] }
 
-component foot_() { let k = trail[0].kind; let dark_ = k == "feed" and chosen_(); row(gap: 0) { for n in NAMES { let x = n[0]; let on = k == x; column(gap: 2, align: .center) { symbol(on ? n[2] + ".fill" : n[2], 22).color(on ? (dark_ ? #ffffff : RED) : dark_ ? #ffffffb0 : .text); text(t(n[1]), 10).weight(on ? 700 : 600).color(dark_ ? (on ? #ffffff : #ffffffb0) : on ? .text : .text2).lines(1, fit: true) }.fillWidth().press(0.88).onTap { if k == x and x == "feed" and feed != none { step_(1) } else { root_(x); if x == "feed" { spawn { feed_(); reel_() } } } } }
+component foot_() { let k = trail[0].kind; let dark_ = k == "feed" and chosen_(); row(gap: 0, align: .center) { for n in NAMES { let x = n[0]; let on = k == x; if x == "+" { stack { stack { stack { gap() }.size(44, 30).round(10).background(#25f4ee).offset(-3, 0); stack { gap() }.size(44, 30).round(10).background(RED).offset(3, 0); stack { symbol("plus.bold", 18).color(dark_ ? #000000 : .window) }.size(44, 30).round(10).background(dark_ ? #ffffff : .text) }.size(54, 34) }.fillWidth().press(0.85).onTap { begin__() } } else { column(gap: 2, align: .center) { symbol(on ? n[2] + ".fill" : n[2], 22).color(on ? (dark_ ? #ffffff : RED) : dark_ ? #ffffffb0 : .text); text(t(n[1]), 10).weight(on ? 700 : 600).color(dark_ ? (on ? #ffffff : #ffffffb0) : on ? .text : .text2).lines(1, fit: true) }.fillWidth().press(0.88).onTap { if k == x and x == "feed" and feed != none { step_(1) } else { root_(x); if x == "feed" { spawn { feed_(); reel_() } } } } } }
     }.padding(8, 0).height(60).round(30).glass(.panel).border(dark_ ? #ffffff26 : .line, 1).shadow(24, 10, #00000040).maxWidth(480) }
 component toast() { row(gap: 10) { symbol(remark.sym, 18).color(remark.bad ? #ff9f0a : RED); text((remark.text), 14.5).weight(550).lines(3).maxWidth(300) }.padding(17, 12).round(24).glass(.panel).border(.line, 1).shadow(20, 8) }
 
 component settings_() {
     group("Playing") { setting("Again and again", sub: "Off: the next video comes by itself.") { toggle($me_.on) } }
     if not shut_.empty { group("Videos") { setting("Accounts not to be shown", sub: shut_.map({ "@" + it }).join(", ")) { button("Show them again") { shut_ = [] } } } }
-    group("Account") { setting("Your account", sub: "For You, messages, LIVE, comments and uploads are only on the official site. It opens in the browser.") { button("Open") { site() } } }
+    group("Account") { if acc == none { setting("Your account", sub: "For you, comments, likes, messages and your own videos.") { button("Sign in") { signIn() } } } else { setting(acc.name, sub: "@" + acc.id) { button("Sign out", style: .red) { if confirm("Sign out of TikTok?", "What you kept on this phone without an account stays.", yes: "Sign out", red: true) { signOut(); feed = none; feeds_ = [:]; root_("you") } } }; setting("Settings of the account", sub: "Privacy, notices, who may write to you") { button("Open") { openPage("https://www.tiktok.com/setting", t("Settings")) } } } }
     group("On this phone") { setting("Your things", sub: t("{} profiles, {} hashtags, {} likes", mates.count, tags.count, likes.count)) { button("Forget…", style: .red, disabled: mates.empty and tags.empty and likes.empty and kept.empty and seen.empty) { if confirm("Forget everything?", "Profiles, hashtags, likes and what you kept go from this phone. This cannot be undone.", yes: "Forget", red: true) { mates = []; tags = []; likes = []; kept = []; seen = []; watched = []; asks = []; shut_ = []; feed = none; me_.begun = false } } } }
     group { setting("App Info") { button("Open") { go_([kind: "info"]) } } }
 }
 let WHAT = [
     ["Not affiliated", "This is not an official app. TikTok neither made, approves nor supports it. “TikTok” and its logo are trademarks of TikTok Pte. Ltd. or its affiliates and only say which service the app shows."],
-    ["How it gets the videos", "TikTok gives no interface with which another app may show a feed. This app reads the pages that TikTok makes for showing profiles and hashtags on other sites. They hold the newest or most seen ten or so videos of each."],
-    ["What stays here", "Profiles you follow in this app, hashtags, likes and what you keep are only on this phone. TikTok sees the address of your connection and which pages are asked for."],
+    ["How it gets the videos", "Without an account it reads the pages that TikTok makes for sharing videos, profiles and hashtags. With your account it asks the page of TikTok in which you signed in, which asks its own server as it does for its own buttons."],
+    ["Your account", "You sign in on TikTok’s own page; this app never sees your password. TikTok’s terms do not provide for other apps, and it may ask whether you are a person, or limit an account. Messages and posting happen on TikTok’s own pages, within this app."],
+    ["What the web does not have", "Notes with a thought in the messages and the newest effects exist only in TikTok’s own app."],
     ["Free software", "GNU GPL 3 or later. The icon belongs to TikTok."]]
 component fact(name, words_) { column(gap: 3, align: .start) { text(name, 14).weight(600); text(words_, 14).color(.text2).leading(1.35) }.fillWidth() }
 component infoPage(w) { column(gap: 0, align: .fill) { head_(t("App Info")); scroll { column(gap: 14, align: .fill) {
@@ -30,14 +33,16 @@ component infoPage(w) { column(gap: 0, align: .fill) { head_(t("App Info")); scr
     column(gap: 0, align: .fill) { for l in [["Source of this app", "https://github.com/tsryzenstech/tiktok-for-astraos"], ["TikTok", "https://www.tiktok.com"], ["Terms of TikTok", "https://www.tiktok.com/legal/terms-of-service"]] { row(gap: 11) { symbol("arrow-square-out", 18).color(.text2); text(l[0], 15.5) }.padding(15, 13).press(0.98).onTap { app.open(l[1]) } } }.round(20).background(.card).clip()
 }.padding(left: 16, right: 16, top: 6, bottom: app.bottom + 18) }.fill() }.fill().padding(top: app.top) }
 
-component page_of(p, w, h) { let k = p.kind; if k == "feed" { feedPage(w, h) } else if k == "reel" { reelPage(w, h) } else if k == "find" { findPage(w) } else if k == "tag" { tagPage(p, w) } else if k == "who" { whoPage(p, w) } else if k == "mates" { matesPage(w) } else if k == "more" { morePage(w) } else if k == "info" { infoPage(w) } else { youPage(w) } }
+component page_of(p, w, h) { let k = p.kind; if k == "feed" { feedPage(w, h) } else if k == "reel" { reelPage(w, h) } else if k == "find" { findPage(w) } else if k == "tag" { tagPage(p, w) } else if k == "who" { whoPage(p, w) } else if k == "mates" { matesPage(w) } else if k == "more" { morePage(w) } else if k == "info" { infoPage(w) } else if k == "inbox" { inboxPage(w) } else if k == "found" { if found?.q == p.id { foundPage(w) } else { wait_() } } else { youPage(w) } }
 window main "TikTok (for astraOS)", width: 384, height: 832 {
     let p = here(); let k = p.kind; let w = win.width; let h = win.height; let film = k == "reel" or k == "feed" and chosen_()
-    if trail.count > 1 or seeking or bare_ or sheet_ != none { app.back { back() } } else if k != "feed" { app.back { root_("feed"); spawn { feed_(); reel_() } } }
+    if trail.count > 1 or seeking or bare_ or sheet_ != none or frame != none or words != none or make != none or signing or faceBig != "" { app.back { back() } } else if k != "feed" { app.back { root_("feed"); spawn { feed_(); reel_() } } }
     stack {
-        stack { if film or k == "feed" or k == "info" or trail.count > 1 { page_of(p, w, h) } else { stack { page_of(p, w, h) }.fill().padding(top: app.top) } }.fill().background(film ? #000000 : .window).id(k + str(trail.count) + (p.id ?? "")).enter(trail.count > 1 ? .right : .fade).exit(.fade)
+        stack { if film or k == "feed" or k in ["info", "you"] or trail.count > 1 { page_of(p, w, h) } else { stack { page_of(p, w, h) }.fill().padding(top: app.top) } }.fill().background(film ? #000000 : .window).id(k + str(trail.count) + (p.id ?? "")).enter(trail.count > 1 ? .right : .fade).exit(.fade)
         if trail.count == 1 and not bare_ { stack { foot_() }.padding(left: 14, right: 14, bottom: app.bottom + 4).at(0.5, 1).enter(.up).exit(.down) }
-        if sheet_ != none { menuOf(sheet_) }
+        if sheet_ != none { menuOf(sheet_) }; if words != none { wordsSheet(h) }; if signing { signSheet() }; if faceBig != "" { faceSheet() }
+        if make != none { stack { makePage(w, h) }.fill().background(make.step == "post" ? .window : #000000).enter(.up).exit(.down) }
+        if frame != none { stack { pageOver(w, h) }.fill().background(.window).enter(.up).exit(.down) }
         if remark != none { toast().at(0.5, 0).offset(0, app.top + 56).enter(.pop).exit(.fade) }
-    }.fill().bare(edges: true, dark: film or app.dark).background(film ? #000000 : .window)
+    }.fill().bare(edges: true, dark: frame == none and (film or make != none) or app.dark).background(film ? #000000 : .window)
 }

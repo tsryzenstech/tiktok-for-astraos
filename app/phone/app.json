@@ -1,0 +1,25 @@
+{
+  "links": [
+    "tiktok.com"
+  ],
+  "accounts": [
+    "tiktok.com"
+  ],
+  "asks": "late",
+  "player": "stream",
+  "allow": [
+    "network",
+    "camera",
+    "microphone"
+  ],
+  "version": "2.4",
+  "about": "TikTok on astraOS, drawn anew: For you, comments, likes, reposts, search and profiles with your own account, any video by its link, and a place to film, cut, colour and post your own. Unofficial app, not affiliated with TikTok.",
+  "opens": [
+    "mp4",
+    "mov",
+    "webm",
+    "jpg",
+    "jpeg",
+    "png"
+  ]
+}

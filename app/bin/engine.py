@@ -8,6 +8,7 @@ developers.tiktok.com/doc/embed-creator-profiles), without an account. It keeps 
 import json, re, sys, threading, time, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
+AGENT = "Mozilla/5.0 (X11; Linux) tiktok-for-astraos/2.4"
 lock, kept, busy = threading.Lock(), {}, {}
 KEEP = 600
 
@@ -17,7 +18,7 @@ def tell(o):
 
 
 def web(u, wait=15):
-    with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0 (X11; Linux) tiktok-for-astraos/2.0"}), timeout=wait) as a: return a.read().decode("utf-8", "replace")
+    with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": AGENT}), timeout=wait) as a: return a.read().decode("utf-8", "replace")
 
 
 def page(p):
@@ -82,17 +83,17 @@ def fresh(v):
 
 
 def look(u):
-    """An address of TikTok that was put where one searches."""
-    if re.match(r"https://(vm|vt)\.tiktok\.com/|https://www\.tiktok\.com/t/", u):
-        with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "tiktok-for-astraos/2.0"}), timeout=15) as a: u = a.geturl()
-    m = re.search(r"tiktok\.com/@([\w.]+)(?:/video/(\d+))?", u)
-    if m:
-        w = who(m[1])
-        if m[2]: return {"video": next((v for v in w["list"] if v["id"] == m[2] and v["play"]), None), "url": f"https://www.tiktok.com/@{m[1]}/video/{m[2]}", "who": w["id"]}
-        return {"who": w["id"]}
-    m = re.search(r"tiktok\.com/tag/([^/?#]+)", u)
-    if m: return {"tag": urllib.parse.unquote(m[1])}
-    raise ValueError("There is nothing here")
+    """An address of TikTok, from a message or from where one searches: a video, somebody, a hashtag, or a page that only the site has."""
+    if re.match(r"https?://((vm|vt)\.tiktok\.com|(www\.)?tiktok\.com/t)/", u):
+        with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": AGENT}), timeout=15) as a: u = a.geturl()
+    # (computers get only the newest videos of somebody from TikTok: any other opens as its own page)
+    if m := re.search(r"tiktok\.com/@([\w.]+)/(?:video|photo)/(\d+)", u):
+        try: v = next((v for v in who(m[1])["list"] if v["id"] == m[2] and v["play"]), None)
+        except Exception: v = None
+        return {"video": v, "url": u, "who": m[1]}
+    if m := re.search(r"tiktok\.com/@([\w.]+)/?(?:[?#]|$)", u): return {"who": m[1]}
+    if m := re.search(r"tiktok\.com/tag/([^/?#]+)", u): return {"tag": urllib.parse.unquote(m[1])}
+    return {"url": u}
 
 
 DO = {"who": lambda q: who(q["u"]), "tag": lambda q: tag(q["t"]), "feed": lambda q: feed(q.get("us") or [], q.get("ts") or []), "fresh": lambda q: fresh(q["v"]), "look": lambda q: look(q["u"]), "forget": lambda q: kept.clear()}

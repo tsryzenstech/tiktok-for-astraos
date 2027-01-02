@@ -33,15 +33,29 @@ The app does not store films, adds no blocker to the official site and gets arou
 ## On phones
 
 On a phone with astraOS it is an app of its own in Lyra (`app/phone/src`): a feed as large as the screen, one video after the
-other under the finger, with hashtags, profiles, likes and what one keeps, all on the phone and without an account. It reads
-the same pages that TikTok makes for other sites as the app for computers does (`app/phone/src/line.lyra` does what
-`app/bin/engine.py` does there) and plays the videos with the player of the phone. It shows no page of TikTok; the official
-site, with For You, comments and the account, opens in the browser.
+other under the finger. **Without an account** it shows the hashtags and profiles you choose, and any video, photo post,
+profile or hashtag whose address somebody sends you; what you like and keep stays on the phone then.
 
-Since 2.3 there are two feeds (Following, For you), a wall of videos under Discover with hashtags above it, a search that
-remembers, the videos one watched, and a menu when a finger stays on a video: speed, share, only the video, do not show this
-account. A finger on the line below goes to another place in the video. Comments, LIVE, messages and uploads need an account
-and are only on the official site.
+**With your account** you sign in on TikTok's own page, inside the app; the app never sees the password. A quiet page of
+TikTok then asks its own server, as it does for its own buttons (`app/phone/page.js`), and the app draws the answers:
+
+- For you, Following; likes, favourites, reposts, following somebody; comments with answers, likes and emoji.
+- Profiles with banner, story ring, text, the link in the bio, videos, reposts and likes; search for videos and people.
+- Inbox: who liked, commented, mentioned or followed.
+- **Make a video**: film in several pieces or take films and photos, cut them, sixteen looks, text and stickers, a song of
+  yours, one to three times as fast; the phone puts it together (`app/phone/src/make.lyra`).
+
+What opens as **TikTok's own page within the app**: messages and their stickers, and posting, where the finished video is put
+into the page for uploading. What only TikTok's own app has: notes with a thought, and its newest effects and music library.
+
+TikTok's terms do not provide for other apps. It may want to see that you are a person, and it may limit an account; the app
+shows its page then and answers nothing for you. How the page asks its server was read from public projects and tried
+with answers of that shape, **not with a real account**: tell us if something is silent.
+
+## Links
+
+`tiktok.com`, `vm.tiktok.com` and `vt.tiktok.com` open in this app when pressed in another one (astraOS 27.4, and on phones).
+On computers TikTok hands a program only the newest videos of a profile; any other opens as its own page in this app's window.
 
 ## Building
 
