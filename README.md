@@ -54,7 +54,7 @@ with answers of that shape, **not with a real account**: tell us if something is
 
 ## Links
 
-`tiktok.com`, `vm.tiktok.com` and `vt.tiktok.com` open in this app when pressed in another one (astraOS 27.4, and on phones).
+`tiktok.com`, `vm.tiktok.com` and `vt.tiktok.com` open in this app when pressed in another one (on phones, and on computers from the version of astraOS after 27.3 on).
 On computers TikTok hands a program only the newest videos of a profile; any other opens as its own page in this app's window.
 
 ## Building
